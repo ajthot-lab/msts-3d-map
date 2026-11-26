@@ -150,7 +150,7 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
-    controls.minDistance = 25;
+    controls.minDistance = 20;
     controls.maxDistance = 260;
 
     // 3. แสงสว่างและเงา
@@ -229,7 +229,7 @@
     addRoad(48, 42, 4, 80);
     addRoad(26, 82, 48, 4);
 
-    // 7. ฟังก์ชันสร้างอาคาร (รองรับทั้งแบบมีผนังทึบ และแบบเปิดโล่งไม่มีกำแพง)
+    // 7. ฟังก์ชันสร้างหลังคา (หลังคาจั่ว และ หลังคาเพิงหมาแหงน)
     const labels = [];
     const clickableMeshes = [];
 
@@ -243,6 +243,7 @@
       labels.push(obj);
     }
 
+    // หลังคาจั่ว
     function createGableRoof(w, d, roofH, color) {
       const shape = new THREE.Shape();
       shape.moveTo(-d / 2, 0);
@@ -258,9 +259,27 @@
       return mesh;
     }
 
+    // หลังคาเพิงหมาแหงน (ด้านซ้าย -X สูงเชิดขึ้น ด้านขวา +X ลาดต่ำลง)
+    function createShedRoof(w, d, slopeH, color) {
+      const thickness = 0.28;
+      const shape = new THREE.Shape();
+      shape.moveTo(-w / 2, slopeH);
+      shape.lineTo(w / 2, 0);
+      shape.lineTo(w / 2, thickness);
+      shape.lineTo(-w / 2, slopeH + thickness);
+      shape.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+      geo.translate(0, 0, -d / 2);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color }));
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    // 8. ฟังก์ชันสร้างอาคารทุกรูปแบบ
     function createBuilding({
       name, category = 'อาคารทั่วไป', desc = '', floors = '-', usage = '-',
-      style = 'closed', // 'closed' = ทึบ, 'pavilion' = ศาลา 4 เสา, 'ceremony' = ปรัมพิธี 6 เสา, 'garage' = โรงจอดรถเปิดโล่ง 8 เสา
+      style = 'closed', // 'closed' = ทึบ, 'pavilion' = ศาลา 1 ชั้น, 'pavilion2' = ศาลา 2 ชั้นมีห้องเล็ก+พนักพิง, 'ceremony' = ปรัมพิธี, 'garage' = โรงจอดรถเพิงหมาแหงน
       x, z, w, h, d, wallColor = 0xfef3c7, roofColor = 0xb91c1c, roofH = 2.6, rotY = 0
     }) {
       const group = new THREE.Group();
@@ -276,10 +295,142 @@
         body.receiveShadow = true;
         group.add(body);
         hitMeshes.push(body);
+
+      } else if (style === 'pavilion2') {
+        // --- ศาลาไม้ 2 ชั้น: ชั้น 2 มีห้องเล็ก และระเบียงที่นั่งแบบมีพนักพิงรอบด้าน ---
+        const woodDark = new THREE.MeshStandardMaterial({ color: 0x5c2d0c });
+        const woodMid = new THREE.MeshStandardMaterial({ color: 0x854d27 });
+        const woodLight = new THREE.MeshStandardMaterial({ color: 0xd97706 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2 });
+
+        const floor1H = h * 0.48;
+        const ox = w / 2 - 0.35;
+        const oz = d / 2 - 0.35;
+
+        // พื้นชั้น 1 และพื้นชั้น 2
+        const base1 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, d), woodDark);
+        base1.position.y = 0.175;
+        base1.castShadow = true;
+        base1.receiveShadow = true;
+
+        const base2 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, 0.3, d + 0.4), woodDark);
+        base2.position.y = floor1H;
+        base2.castShadow = true;
+        base2.receiveShadow = true;
+        group.add(base1, base2);
+        hitMeshes.push(base1, base2);
+
+        // เสาหลัก 4 มุม
+        const pillarGeo = new THREE.CylinderGeometry(0.22, 0.25, h, 8);
+        [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]].forEach(([px, pz]) => {
+          const pillar = new THREE.Mesh(pillarGeo, woodDark);
+          pillar.position.set(px, h / 2, pz);
+          pillar.castShadow = true;
+          group.add(pillar);
+          hitMeshes.push(pillar);
+        });
+
+        // ฟังก์ชันสร้างชุดที่นั่งพร้อมพนักพิง
+        function addBenchWithBackrest(bx, by, bz, bw, bd, backSide) {
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.12, bd), woodMid);
+          seat.position.set(bx, by + 0.45, bz);
+          seat.castShadow = true;
+          group.add(seat);
+          hitMeshes.push(seat);
+
+          const backH = 0.55;
+          let backGeo, backPos;
+          if (backSide === 'north' || backSide === 'south') {
+            backGeo = new THREE.BoxGeometry(bw, backH, 0.12);
+            const zShift = backSide === 'south' ? bd / 2 - 0.06 : -(bd / 2 - 0.06);
+            backPos = [bx, by + 0.45 + backH / 2, bz + zShift];
+          } else {
+            backGeo = new THREE.BoxGeometry(0.12, backH, bd);
+            const xShift = backSide === 'east' ? bw / 2 - 0.06 : -(bw / 2 - 0.06);
+            backPos = [bx + xShift, by + 0.45 + backH / 2, bz];
+          }
+          const backrest = new THREE.Mesh(backGeo, woodDark);
+          backrest.position.set(...backPos);
+          backrest.castShadow = true;
+          group.add(backrest);
+          hitMeshes.push(backrest);
+        }
+
+        // ที่นั่งชั้น 1 (ซ้าย-ขวา)
+        addBenchWithBackrest(-ox + 0.25, 0.35, 0, 0.65, d - 1.4, 'west');
+        addBenchWithBackrest(ox - 0.25, 0.35, 0, 0.65, d - 1.4, 'east');
+
+        // ระเบียงที่นั่งมีพนักพิงรอบด้านบนชั้น 2 (ครบ 4 ด้าน)
+        const y2 = floor1H + 0.15;
+        addBenchWithBackrest(0, y2, -oz - 0.1, w - 0.6, 0.65, 'north');
+        addBenchWithBackrest(0, y2, oz + 0.1, w - 0.6, 0.65, 'south');
+        addBenchWithBackrest(-ox - 0.1, y2, 0, 0.65, d - 1.2, 'west');
+        addBenchWithBackrest(ox + 0.1, y2, 0, 0.65, d - 1.2, 'east');
+
+        // ห้องไม้เล็กๆ ตรงกลางชั้น 2
+        const roomW = w * 0.48;
+        const roomD = d * 0.48;
+        const roomH = h - floor1H - 0.15;
+        const smallRoom = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, roomD), woodLight);
+        smallRoom.position.set(0, floor1H + 0.15 + roomH / 2, 0);
+        smallRoom.castShadow = true;
+        group.add(smallRoom);
+        hitMeshes.push(smallRoom);
+
+        // ประตูและหน้าต่างห้องเล็ก
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, roomH * 0.72, 0.08), woodDark);
+        door.position.set(0, floor1H + 0.15 + (roomH * 0.72) / 2, roomD / 2 + 0.03);
+        const win1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.8, 1.1), glassMat);
+        win1.position.set(-roomW / 2 - 0.03, floor1H + roomH * 0.55, 0);
+        const win2 = win1.clone();
+        win2.position.x = roomW / 2 + 0.03;
+        group.add(door, win1, win2);
+
+        // บันไดขึ้นชั้น 2
+        const stairs = new THREE.Mesh(new THREE.BoxGeometry(1.1, floor1H, 1.8), woodMid);
+        stairs.position.set(0, floor1H / 2, -oz + 0.8);
+        stairs.rotation.x = 0.45;
+        group.add(stairs);
+
+      } else if (style === 'garage') {
+        // --- โรงจอดรถเปิดโล่งไม่มีผนังทั้ง 4 ด้าน + หลังคาเพิงหมาแหงน ---
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(w, 0.15, d),
+          new THREE.MeshStandardMaterial({ color: 0x9ca3af })
+        );
+        base.position.y = 0.075;
+        base.receiveShadow = true;
+        group.add(base);
+        hitMeshes.push(base);
+
+        const pillarMat = new THREE.MeshStandardMaterial({ color: wallColor });
+        const ox = w / 2 - 0.4;
+        const oz = d / 2 - 0.4;
+        const zSteps = [-oz, -oz / 3, oz / 3, oz];
+
+        // เสาฝั่งหน้า (-X) สูงเท่ากับ h + roofH และเสาฝั่งหลัง (+X) สูงเท่ากับ h เพื่อรับหลังคาเพิงหมาแหงน
+        const frontH = h + roofH * 0.9;
+        const backH = h + roofH * 0.1;
+        const frontGeo = new THREE.CylinderGeometry(0.2, 0.22, frontH, 8);
+        const backGeo = new THREE.CylinderGeometry(0.2, 0.22, backH, 8);
+
+        zSteps.forEach(pz => {
+          const frontPillar = new THREE.Mesh(frontGeo, pillarMat);
+          frontPillar.position.set(-ox, frontH / 2, pz);
+          frontPillar.castShadow = true;
+
+          const backPillar = new THREE.Mesh(backGeo, pillarMat);
+          backPillar.position.set(ox, backH / 2, pz);
+          backPillar.castShadow = true;
+
+          group.add(frontPillar, backPillar);
+          hitMeshes.push(frontPillar, backPillar);
+        });
+
       } else {
-        // พื้นฐานของโครงสร้างเปิดโล่งไม่มีผนังทั้ง 4 ด้าน
-        const baseH = style === 'garage' ? 0.15 : 0.45;
-        const baseColor = style === 'pavilion' ? 0x92400e : (style === 'garage' ? 0x9ca3af : 0xe2e8f0);
+        // --- โครงสร้างเปิดโล่งแบบชั้นเดียว (pavilion, ceremony) ---
+        const baseH = 0.45;
+        const baseColor = style === 'pavilion' ? 0x92400e : 0xe2e8f0;
         const base = new THREE.Mesh(
           new THREE.BoxGeometry(w, baseH, d),
           new THREE.MeshStandardMaterial({ color: baseColor })
@@ -290,26 +441,14 @@
         group.add(base);
         hitMeshes.push(base);
 
-        // จัดวางเสาตามรูปแบบ
         const pillarMat = new THREE.MeshStandardMaterial({ color: wallColor });
         const pillarGeo = new THREE.CylinderGeometry(0.22, 0.25, h, 8);
         const ox = w / 2 - 0.4;
         const oz = d / 2 - 0.4;
 
-        let pillarPositions = [];
-        if (style === 'pavilion') {
-          // ศาลาไม้ 4 เสา
-          pillarPositions = [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]];
-        } else if (style === 'ceremony') {
-          // ปรัมพิธี 6 เสา (เรียงตามความยาวด้าน Z)
-          pillarPositions = [[-ox, -oz], [-ox, 0], [-ox, oz], [ox, -oz], [ox, 0], [ox, oz]];
-        } else if (style === 'garage') {
-          // โรงจอดรถยาว 8 เสา (ฝั่งละ 4 ต้นตามแนวยาว Z)
-          const zSteps = [-oz, -oz / 3, oz / 3, oz];
-          zSteps.forEach(pz => {
-            pillarPositions.push([-ox, pz], [ox, pz]);
-          });
-        }
+        const pillarPositions = style === 'ceremony'
+          ? [[-ox, -oz], [-ox, 0], [-ox, oz], [ox, -oz], [ox, 0], [ox, oz]]
+          : [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]];
 
         pillarPositions.forEach(([px, pz]) => {
           const pillar = new THREE.Mesh(pillarGeo, pillarMat);
@@ -320,7 +459,10 @@
         });
       }
 
-      const roof = createGableRoof(w + 0.8, d + 0.8, roofH, roofColor);
+      // เลือกชนิดหลังคา (ถ้าเป็นโรงจอดรถใช้หลังคาเพิงหมาแหงน นอกนั้นใช้หลังคาจั่ว)
+      const roof = style === 'garage'
+        ? createShedRoof(w + 1.0, d + 0.8, roofH, roofColor)
+        : createGableRoof(w + 0.8, d + 0.8, roofH, roofColor);
       roof.position.y = h;
       group.add(roof);
       hitMeshes.push(roof);
@@ -339,7 +481,7 @@
       scene.add(group);
     }
 
-    // --- ข้อมูลอาคารและรายละเอียดเมื่อคลิก ---
+    // --- ข้อมูลอาคารทั้งหมดในพื้นที่ ---
     createBuilding({
       name: 'อาคารเรียน 1',
       category: 'อาคารเรียนหลัก',
@@ -394,29 +536,29 @@
       x: 58, z: 68, w: 14, h: 6, d: 15, wallColor: 0xf1f5f9, roofColor: 0x64748b, roofH: 2.2
     });
 
-    // 1. แก้ไขเป็น: โรงจอดรถ (เปิดโล่งไม่มีผนังทั้ง 4 ด้าน)
+    // 1. โรงจอดรถ: เปิดโล่งไม่มีผนังทั้ง 4 ด้าน + หลังคาเพิงหมาแหงน
     createBuilding({
       name: 'โรงจอดรถ',
       category: 'พื้นที่จอดรถ',
-      desc: 'โรงจอดรถโครงสร้างเปิดโล่งไม่มีผนังทั้ง 4 ด้าน สำหรับจอดรถยนต์และรถจักรยานยนต์ของบุคลากร',
-      floors: 'โถงจอดรถเปิดโล่ง 1 ชั้น',
+      desc: 'โรงจอดรถโครงสร้างเปิดโล่งไม่มีผนังทั้ง 4 ด้าน หลังคาทรงเพิงหมาแหงนลาดเอียง',
+      floors: 'โถงจอดรถเปิดโล่ง 1 ชั้น (เพิงหมาแหงน)',
       usage: 'จอดรถยนต์, รถจักรยานยนต์, รถโรงเรียน',
       style: 'garage',
-      x: 48, z: -50, w: 8, h: 4.5, d: 22, wallColor: 0x64748b, roofColor: 0xcbd5e1, roofH: 1.8
+      x: 48, z: -50, w: 8, h: 3.8, d: 22, wallColor: 0x64748b, roofColor: 0x94a3b8, roofH: 1.5
     });
 
-    // 2. แก้ไขเป็น: ศาลาพักผ่อน (ศาลาไม้เปิดโล่งไม่มีกำแพง)
+    // 2. ศาลาพักผ่อน: ศาลาไม้ 2 ชั้น ชั้น 2 มีห้องเล็ก และระเบียงที่นั่งมีพนักพิงรอบด้าน
     createBuilding({
       name: 'ศาลาพักผ่อน',
       category: 'พื้นที่ส่วนกลาง',
-      desc: 'ศาลาไม้เปิดโล่งไม่มีกำแพง สำหรับนั่งพักผ่อนและจุดพักคอยริมสนาม',
-      floors: 'ศาลาไม้เปิดโล่ง 1 ชั้น',
-      usage: 'จุดพักคอย, นั่งพักผ่อน',
-      style: 'pavilion',
-      x: -12, z: 8, w: 7, h: 3.8, d: 6, wallColor: 0x78350f, roofColor: 0x9a3412, roofH: 2.1
+      desc: 'ศาลาไม้ 2 ชั้น โถงล่างเปิดโล่งพร้อมม้านั่งยาว ชั้น 2 มีห้องพักขนาดเล็กตรงกลางและระเบียงที่นั่งแบบมีพนักพิงล้อมรอบ',
+      floors: 'ศาลาไม้ 2 ชั้น',
+      usage: 'ชั้น 1: จุดพักคอย / ชั้น 2: ห้องพักขนาดเล็กและระเบียงชมวิวสนาม',
+      style: 'pavilion2',
+      x: -12, z: 8, w: 8.5, h: 6.4, d: 7.5, wallColor: 0x5c2d0c, roofColor: 0x9a3412, roofH: 2.3
     });
 
-    // 3. แก้ไขเป็น: ปรัมพิธี (โครงสร้างเปิดโล่งไม่มีกำแพงล้อมรอบ)
+    // 3. ปรัมพิธี: เปิดโล่งไม่มีกำแพงล้อมรอบ
     createBuilding({
       name: 'ปรัมพิธี',
       category: 'ลานพิธีการ',
@@ -447,7 +589,7 @@
       });
     });
 
-    // 8. ต้นไม้ประกอบฉาก
+    // 9. ต้นไม้ประกอบฉาก
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
     function addTree(x, z, scale = 1) {
@@ -470,7 +612,7 @@
     ];
     treeCoords.forEach(([tx, tz]) => addTree(tx, tz, 1.1));
 
-    // 9. ระบบ Raycaster ตรวจจับการชี้และคลิกอาคาร
+    // 10. ระบบ Raycaster ตรวจจับการชี้และคลิกอาคาร
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -533,7 +675,7 @@
       }
     });
 
-    // 10. ปุ่มเปลี่ยนมุมมองและเปิด-ปิดป้ายชื่อ
+    // 11. ปุ่มเปลี่ยนมุมมองและเปิด-ปิดป้ายชื่อ
     window.setView = (mode) => {
       document.querySelectorAll('#controls button').forEach(b => b.classList.remove('active'));
       document.getElementById('btn-' + mode)?.classList.add('active');
@@ -552,7 +694,7 @@
       document.getElementById('btn-label').textContent = showLabels ? 'ป้ายชื่อ: เปิด' : 'ป้ายชื่อ: ปิด';
     };
 
-    // 11. ลูปเรนเดอร์
+    // 12. ลูปเรนเดอร์
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
