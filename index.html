@@ -229,9 +229,9 @@
     addRoad(48, 42, 4, 80);
     addRoad(26, 82, 48, 4);
 
-    // 7. ฟังก์ชันสร้างอาคารและเก็บข้อมูลสำหรับคลิก
+    // 7. ฟังก์ชันสร้างอาคาร (รองรับทั้งแบบมีผนังทึบ และแบบเปิดโล่งไม่มีกำแพง)
     const labels = [];
-    const clickableMeshes = []; // เก็บวัตถุที่คลิกได้
+    const clickableMeshes = [];
 
     function createLabel(text, yOffset, parent) {
       const div = document.createElement('div');
@@ -260,30 +260,78 @@
 
     function createBuilding({
       name, category = 'อาคารทั่วไป', desc = '', floors = '-', usage = '-',
+      style = 'closed', // 'closed' = ทึบ, 'pavilion' = ศาลา 4 เสา, 'ceremony' = ปรัมพิธี 6 เสา, 'garage' = โรงจอดรถเปิดโล่ง 8 เสา
       x, z, w, h, d, wallColor = 0xfef3c7, roofColor = 0xb91c1c, roofH = 2.6, rotY = 0
     }) {
       const group = new THREE.Group();
+      const hitMeshes = [];
 
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshStandardMaterial({ color: wallColor })
-      );
-      body.position.y = h / 2;
-      body.castShadow = true;
-      body.receiveShadow = true;
-      group.add(body);
+      if (style === 'closed') {
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ color: wallColor })
+        );
+        body.position.y = h / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        hitMeshes.push(body);
+      } else {
+        // พื้นฐานของโครงสร้างเปิดโล่งไม่มีผนังทั้ง 4 ด้าน
+        const baseH = style === 'garage' ? 0.15 : 0.45;
+        const baseColor = style === 'pavilion' ? 0x92400e : (style === 'garage' ? 0x9ca3af : 0xe2e8f0);
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(w, baseH, d),
+          new THREE.MeshStandardMaterial({ color: baseColor })
+        );
+        base.position.y = baseH / 2;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+        hitMeshes.push(base);
+
+        // จัดวางเสาตามรูปแบบ
+        const pillarMat = new THREE.MeshStandardMaterial({ color: wallColor });
+        const pillarGeo = new THREE.CylinderGeometry(0.22, 0.25, h, 8);
+        const ox = w / 2 - 0.4;
+        const oz = d / 2 - 0.4;
+
+        let pillarPositions = [];
+        if (style === 'pavilion') {
+          // ศาลาไม้ 4 เสา
+          pillarPositions = [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]];
+        } else if (style === 'ceremony') {
+          // ปรัมพิธี 6 เสา (เรียงตามความยาวด้าน Z)
+          pillarPositions = [[-ox, -oz], [-ox, 0], [-ox, oz], [ox, -oz], [ox, 0], [ox, oz]];
+        } else if (style === 'garage') {
+          // โรงจอดรถยาว 8 เสา (ฝั่งละ 4 ต้นตามแนวยาว Z)
+          const zSteps = [-oz, -oz / 3, oz / 3, oz];
+          zSteps.forEach(pz => {
+            pillarPositions.push([-ox, pz], [ox, pz]);
+          });
+        }
+
+        pillarPositions.forEach(([px, pz]) => {
+          const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+          pillar.position.set(px, h / 2, pz);
+          pillar.castShadow = true;
+          group.add(pillar);
+          hitMeshes.push(pillar);
+        });
+      }
 
       const roof = createGableRoof(w + 0.8, d + 0.8, roofH, roofColor);
       roof.position.y = h;
       group.add(roof);
+      hitMeshes.push(roof);
 
       if (name) {
         createLabel(name, h + roofH + 2.2, group);
-        // ผูกข้อมูลรายละเอียดเข้ากับตัวอาคารและหลังคา
         const infoData = { name, category, desc, floors, usage, group };
-        body.userData = infoData;
-        roof.userData = infoData;
-        clickableMeshes.push(body, roof);
+        hitMeshes.forEach(mesh => {
+          mesh.userData = infoData;
+          clickableMeshes.push(mesh);
+        });
       }
 
       group.position.set(x, 0, z);
@@ -291,7 +339,7 @@
       scene.add(group);
     }
 
-    // --- ข้อมูลอาคารและรายละเอียดเมื่อคลิก (แก้ไขข้อความในส่วนนี้ได้ตามจริง) ---
+    // --- ข้อมูลอาคารและรายละเอียดเมื่อคลิก ---
     createBuilding({
       name: 'อาคารเรียน 1',
       category: 'อาคารเรียนหลัก',
@@ -346,31 +394,37 @@
       x: 58, z: 68, w: 14, h: 6, d: 15, wallColor: 0xf1f5f9, roofColor: 0x64748b, roofH: 2.2
     });
 
+    // 1. แก้ไขเป็น: โรงจอดรถ (เปิดโล่งไม่มีผนังทั้ง 4 ด้าน)
     createBuilding({
-      name: 'อาคารสำนักงาน',
-      category: 'ศูนย์การเรียนรู้',
-      desc: 'อาคารสำนักงานและพื้นที่จัดแสดงผลงานกลุ่มศิลปะผ้าห่มชุดเครื่องนอนเมืองศรีเทพ',
-      floors: '1 ชั้น',
-      usage: 'สำนักงาน, ศูนย์แสดงผลิตภัณฑ์ชุมชน',
-      x: 48, z: -50, w: 8, h: 5.5, d: 22, wallColor: 0xffffff, roofColor: 0xcbd5e1, roofH: 2
+      name: 'โรงจอดรถ',
+      category: 'พื้นที่จอดรถ',
+      desc: 'โรงจอดรถโครงสร้างเปิดโล่งไม่มีผนังทั้ง 4 ด้าน สำหรับจอดรถยนต์และรถจักรยานยนต์ของบุคลากร',
+      floors: 'โถงจอดรถเปิดโล่ง 1 ชั้น',
+      usage: 'จอดรถยนต์, รถจักรยานยนต์, รถโรงเรียน',
+      style: 'garage',
+      x: 48, z: -50, w: 8, h: 4.5, d: 22, wallColor: 0x64748b, roofColor: 0xcbd5e1, roofH: 1.8
     });
 
+    // 2. แก้ไขเป็น: ศาลาพักผ่อน (ศาลาไม้เปิดโล่งไม่มีกำแพง)
     createBuilding({
       name: 'ศาลาพักผ่อน',
       category: 'พื้นที่ส่วนกลาง',
-      desc: 'ศาลาประชาสัมพันธ์และจุดพักคอยผู้ปกครองบริเวณหน้าสนาม',
-      floors: '1 ชั้น',
-      usage: 'จุดพักคอย, ประชาสัมพันธ์',
-      x: -12, z: 8, w: 7, h: 4, d: 6, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2
+      desc: 'ศาลาไม้เปิดโล่งไม่มีกำแพง สำหรับนั่งพักผ่อนและจุดพักคอยริมสนาม',
+      floors: 'ศาลาไม้เปิดโล่ง 1 ชั้น',
+      usage: 'จุดพักคอย, นั่งพักผ่อน',
+      style: 'pavilion',
+      x: -12, z: 8, w: 7, h: 3.8, d: 6, wallColor: 0x78350f, roofColor: 0x9a3412, roofH: 2.1
     });
 
+    // 3. แก้ไขเป็น: ปรัมพิธี (โครงสร้างเปิดโล่งไม่มีกำแพงล้อมรอบ)
     createBuilding({
-      name: 'อาคารบริการ',
-      category: 'อาคารสนับสนุน',
-      desc: 'อาคารพยาบาลและห้องเก็บอุปกรณ์กีฬาประจำสนาม',
-      floors: '1 ชั้น',
-      usage: 'ห้องพยาบาล, ห้องเก็บอุปกรณ์กีฬา',
-      x: -18, z: 54, w: 8, h: 4.5, d: 10, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2
+      name: 'ปรัมพิธี',
+      category: 'ลานพิธีการ',
+      desc: 'ปรัมพิธีเปิดโล่งไม่มีกำแพงล้อมรอบ ใช้สำหรับจัดกิจกรรมและพิธีการสำคัญกลางแจ้ง',
+      floors: 'โถงโล่ง 1 ชั้น (6 เสา)',
+      usage: 'จัดพิธีการ, กิจกรรมรวม, ที่รับรองแขก',
+      style: 'ceremony',
+      x: -18, z: 54, w: 8, h: 4.5, d: 11, wallColor: 0xffffff, roofColor: 0xdc2626, roofH: 2.2
     });
 
     // ป้ายจุดพิกัดโซนบนกลาง
@@ -422,7 +476,6 @@
     let pointerDownPos = { x: 0, y: 0 };
     let selectedGroup = null;
 
-    // ฟังก์ชันไฮไลต์สีอาคารที่ถูกเลือก
     function highlightBuilding(group, isHighlighted) {
       if (!group) return;
       group.children.forEach(child => {
@@ -450,7 +503,6 @@
       selectedGroup = null;
     };
 
-    // เปลี่ยนรูปเมาส์เป็นรูปมือเมื่อชี้โดนอาคาร
     renderer.domElement.addEventListener('pointermove', (e) => {
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -459,14 +511,13 @@
       renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
     });
 
-    // บันทึกตำแหน่งตอนกดเมาส์ลง เพื่อแยกการ "คลิก" กับการ "ลากหมุนฉาก"
     renderer.domElement.addEventListener('pointerdown', (e) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 5) return; // ถ้าเมาส์ขยับเกิน 5px แปลว่ากำลังลากหมุนกล้อง ไม่ใช่การคลิก
+      if (dist > 5) return;
 
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
