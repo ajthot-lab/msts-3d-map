@@ -3,30 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>แผนผัง 3 มิติ</title>
+  <title>แผนผัง 3 มิติ MSTS</title>
   <style>
-    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; font-family: 'Sarabun', sans-serif; }
     #header {
-      position: absolute; top: 16px; left: 16px;
-      background: rgba(255, 255, 255, 0.9); padding: 12px 18px;
-      border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      position: absolute; top: 16px; left: 16px; z-index: 10;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+      padding: 14px 20px; border-radius: 14px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      border: 1px solid rgba(255,255,255,0.6);
     }
+    #header h1 { margin: 0; font-size: 18px; color: #0f172a; }
+    #header p { margin: 4px 0 0; font-size: 13px; color: #475569; }
     #controls {
-      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 8px; background: rgba(255, 255, 255, 0.9);
-      padding: 10px 16px; border-radius: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+      padding: 10px 16px; border-radius: 30px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
     }
     button {
-      border: none; background: #2563eb; color: white; padding: 8px 14px;
-      border-radius: 20px; cursor: pointer; font-size: 14px;
+      border: none; background: #1e293b; color: #fff; padding: 8px 16px;
+      border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 500;
+      transition: all 0.2s;
     }
-    button:hover { background: #1d4ed8; }
+    button:hover { background: #2563eb; transform: translateY(-1px); }
+    button.active { background: #2563eb; }
     .label {
-      background: rgba(15, 23, 42, 0.85); color: #fff; padding: 4px 10px;
-      border-radius: 6px; font-size: 13px; white-space: nowrap;
+      background: rgba(15, 23, 42, 0.88); color: #fff;
+      padding: 4px 10px; border-radius: 6px; font-size: 12px;
+      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    #footer-note {
+      position: absolute; bottom: 6px; right: 12px; z-index: 10;
+      font-size: 11px; color: rgba(15, 23, 42, 0.65);
+      background: rgba(255,255,255,0.6); padding: 2px 8px; border-radius: 6px;
     }
   </style>
-  <!-- โหลด Three.js ผ่าน Import Map -->
   <script type="importmap">
     {
       "imports": {
@@ -38,35 +53,39 @@
 </head>
 <body>
   <div id="header">
-    <h2 style="margin:0; font-size:18px;">แผนผัง 3 มิติ สถานที่ตัวอย่าง</h2>
-    <p style="margin:4px 0 0; font-size:13px; color:#555;">คลิกซ้ายลากเพื่อหมุน | เลื่อนลูกกลิ้งเพื่อซูม</p>
+    <h1>แผนผัง 3 มิติ MSTS</h1>
+    <p>คลิกซ้ายลากเพื่อหมุน • คลิกขวาเพื่อเลื่อน • เลื่อนลูกกลิ้งเพื่อซูม</p>
   </div>
 
   <div id="controls">
-    <button onclick="setView('default')">มุมเริ่มต้น</button>
-    <button onclick="setView('3d')">3D View</button>
-    <button onclick="setView('top')">Top View</button>
-    <button onclick="toggleLabels()">เปิด/ปิด ป้ายชื่อ</button>
+    <button id="btn-default" class="active" onclick="setView('default')">มุมเริ่มต้น</button>
+    <button id="btn-3d" onclick="setView('3d')">3D View</button>
+    <button id="btn-top" onclick="setView('top')">Top View</button>
+    <button id="btn-label" onclick="toggleLabels()">ป้ายชื่อ: เปิด</button>
   </div>
+
+  <div id="footer-note">รูปทรงและความสูงเป็นค่าประมาณจากภาพถ่ายดาวเทียม</div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-    // 1. สร้างฉาก (Scene) กล้อง (Camera) และตัวแสดงผล (Renderer)
+    // 1. ตั้งค่า Scene, Camera และ Renderer
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xdbeafe); // สีท้องฟ้า
+    scene.background = new THREE.Color(0xdbeafe);
+    scene.fog = new THREE.Fog(0xdbeafe, 220, 480);
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
-    camera.position.set(60, 50, 60);
+    camera.position.set(-95, 85, 115);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.appendChild(renderer.domElement);
 
-    // ตัวแสดงผลป้ายชื่อ HTML บนวัตถุ 3D
     const labelRenderer = new CSS2DRenderer();
     labelRenderer.setSize(window.innerWidth, window.innerHeight);
     labelRenderer.domElement.style.position = 'absolute';
@@ -74,75 +93,209 @@
     labelRenderer.domElement.style.pointerEvents = 'none';
     document.body.appendChild(labelRenderer.domElement);
 
-    // 2. ระบบควบคุมกล้องด้วยเมาส์
+    // 2. ระบบควบคุมกล้อง
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI / 2 - 0.05; // ป้องกันกล้องมุดลงใต้ดิน
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 25;
+    controls.maxDistance = 260;
 
-    // 3. แสงสว่าง (Lighting)
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-    dirLight.position.set(50, 80, 40);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
+    // 3. แสงสว่างและเงา
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    sun.position.set(80, 130, 70);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 10;
+    sun.shadow.camera.far = 350;
+    const d = 120;
+    sun.shadow.camera.left = -d;
+    sun.shadow.camera.right = d;
+    sun.shadow.camera.top = d;
+    sun.shadow.camera.bottom = -d;
+    scene.add(sun);
 
-    // 4. พื้นหญ้าและถนน
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ color: 0x86efac })
+    // 4. พื้นที่หลักและลานสนามหญ้า
+    const baseGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(360, 360),
+      new THREE.MeshStandardMaterial({ color: 0xb7c496 })
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    baseGround.rotation.x = -Math.PI / 2;
+    baseGround.receiveShadow = true;
+    scene.add(baseGround);
 
-    // 5. ฟังก์ชันสร้างอาคารพร้อมป้ายชื่อ
+    // สนามหญ้าฝั่งตะวันตกเฉียงใต้ (ล่างซ้าย)
+    const field = new THREE.Mesh(
+      new THREE.PlaneGeometry(78, 86),
+      new THREE.MeshStandardMaterial({ color: 0x84a965 })
+    );
+    field.rotation.x = -Math.PI / 2;
+    field.position.set(-40, 0.05, 48);
+    field.receiveShadow = true;
+    scene.add(field);
+
+    // ลานคอนกรีตกลาง (ตอนบน) และลานเล็กในสนาม
+    function addPad(x, z, w, d, color = 0xd6d3d1) {
+      const pad = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshStandardMaterial({ color })
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, 0.08, z);
+      pad.receiveShadow = true;
+      scene.add(pad);
+    }
+    addPad(14, -14, 34, 20, 0xd6d3d1);  // ลานคอนกรีตโซนบน
+    addPad(-48, 32, 14, 14, 0xe7e5e4); // ลานปูนในสนามล่างซ้าย
+
+    // 5. บ่อน้ำโซนบนซ้าย
+    const pond = new THREE.Mesh(
+      new THREE.CircleGeometry(18, 32),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25 })
+    );
+    pond.rotation.x = -Math.PI / 2;
+    pond.scale.set(1.25, 0.85, 1);
+    pond.position.set(-34, 0.08, -32);
+    scene.add(pond);
+
+    // 6. ถนนสายหลักและถนนภายใน
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x57534e });
+    const innerRoadMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af });
+
+    function addRoad(x, z, w, d, mat = innerRoadMat) {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(x, 0.1, z);
+      road.receiveShadow = true;
+      scene.add(road);
+    }
+    addRoad(-86, 0, 10, 220, roadMat);   // ถนนใหญ่สาย 2244 ด้านซ้าย
+    addRoad(-2, 0, 158, 5.5);           // ถนนแกนกลางแนวนอน
+    addRoad(42, -36, 4.5, 68);          // ถนนแนวตั้งโซนบน
+    addRoad(76, -34, 4.5, 76);          // ถนนแนวตั้งริมขวาบน
+    addRoad(34, -72, 86, 4);            // ถนนแนวบ้านพักด้านบน
+    addRoad(4, 42, 4, 80);              // ถนนฝั่งซ้ายของกลุ่มอาคารล่าง
+    addRoad(48, 42, 4, 80);             // ถนนฝั่งขวาของกลุ่มอาคารล่าง
+    addRoad(26, 82, 48, 4);             // ถนนด้านล่างสุด
+
+    // 7. ฟังก์ชันสร้างอาคารและป้ายชื่อ
     const labels = [];
-    function createBuilding({ name, x, z, w, h, d, color, roofColor }) {
+    function createLabel(text, yOffset, parent) {
+      const div = document.createElement('div');
+      div.className = 'label';
+      div.textContent = text;
+      const obj = new CSS2DObject(div);
+      obj.position.set(0, yOffset, 0);
+      parent.add(obj);
+      labels.push(obj);
+    }
+
+    // สร้างหลังคาจั่วด้วย Prism
+    function createGableRoof(w, d, roofH, color) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-d / 2, 0);
+      shape.lineTo(d / 2, 0);
+      shape.lineTo(0, roofH);
+      shape.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false });
+      geo.rotateY(Math.PI / 2);
+      geo.translate(-w / 2, 0, 0);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color }));
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    function createBuilding({ name, x, z, w, h, d, wallColor = 0xfef3c7, roofColor = 0xb91c1c, roofH = 2.6, rotY = 0 }) {
       const group = new THREE.Group();
 
-      // ตัวอาคาร
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshStandardMaterial({ color })
+        new THREE.MeshStandardMaterial({ color: wallColor })
       );
       body.position.y = h / 2;
       body.castShadow = true;
       body.receiveShadow = true;
       group.add(body);
 
-      // หลังคาทรงจั่วอย่างง่าย
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(w, d) * 0.72, 3, 4),
-        new THREE.MeshStandardMaterial({ color: roofColor })
-      );
-      roof.position.y = h + 1.5;
-      roof.rotation.y = Math.PI / 4;
+      const roof = createGableRoof(w + 0.8, d + 0.8, roofH, roofColor);
+      roof.position.y = h;
       group.add(roof);
 
-      // ป้ายชื่อลอยเหนืออาคาร
-      const div = document.createElement('div');
-      div.className = 'label';
-      div.textContent = name;
-      const labelObj = new CSS2DObject(div);
-      labelObj.position.set(0, h + 4.5, 0);
-      group.add(labelObj);
-      labels.push(labelObj);
+      if (name) createLabel(name, h + roofH + 2.2, group);
 
       group.position.set(x, 0, z);
+      group.rotation.y = rotY;
       scene.add(group);
     }
 
-    // ตัวอย่างการวางอาคารในพื้นที่
-    createBuilding({ name: 'อาคารอำนวยการ', x: 0, z: -20, w: 24, h: 6, d: 10, color: 0xfef3c7, roofColor: 0xdc2626 });
-    createBuilding({ name: 'อาคารเรียน 1', x: -25, z: 5, w: 10, h: 8, d: 22, color: 0xe0f2fe, roofColor: 0x2563eb });
-    createBuilding({ name: 'โรงอาหาร', x: 25, z: 10, w: 14, h: 5, d: 12, color: 0xfce7f3, roofColor: 0xdb2777 });
+    // --- วางตำแหน่งอาคารตามภาพถ่ายดาวเทียม ---
+    // โซนล่างกลาง: อาคารเรียนแนวนอน 3 หลังหลัก
+    createBuilding({ name: 'อาคารเรียน 1', x: 25, z: 14, w: 40, h: 7.5, d: 10, wallColor: 0xfef9c3, roofColor: 0xb91c1c, roofH: 2.8 });
+    createBuilding({ name: 'อาคารเรียน 2', x: 25, z: 42, w: 38, h: 7.5, d: 9.5, wallColor: 0xfef9c3, roofColor: 0xd97706, roofH: 2.6 });
+    createBuilding({ name: 'อาคารเรียน 3', x: 25, z: 66, w: 42, h: 6.5, d: 9.5, wallColor: 0xe2e8f0, roofColor: 0x475569, roofH: 2.4 });
 
-    // 6. ฟังก์ชันปุ่มกดเปลี่ยนมุมมอง
+    // โซนขวากลาง-ล่าง: อาคารเอนกประสงค์ / โรงฝึกงาน
+    createBuilding({ name: 'โรงยิม / หอประชุม', x: 61, z: -18, w: 22, h: 9.5, d: 16, wallColor: 0xf8fafc, roofColor: 0xe2e8f0, roofH: 3.2 });
+    createBuilding({ name: 'อาคารโรงฝึกงาน', x: 58, z: 28, w: 15, h: 6, d: 11, wallColor: 0xf1f5f9, roofColor: 0x94a3b8, roofH: 2.2 });
+    createBuilding({ name: 'อาคารปฏิบัติการ', x: 58, z: 68, w: 14, h: 6, d: 15, wallColor: 0xf1f5f9, roofColor: 0x64748b, roofH: 2.2 });
+
+    // โซนบนขวา: อาคารสำนักงาน / ศูนย์ฝึก
+    createBuilding({ name: 'อาคารสำนักงาน', x: 48, z: -50, w: 8, h: 5.5, d: 22, wallColor: 0xffffff, roofColor: 0xcbd5e1, roofH: 2 });
+
+    // โซนซ้ายล่าง (ริมสนาม): ศาลา / อาคารเล็กหลังคาแดง
+    createBuilding({ name: 'ศาลาพักผ่อน', x: -12, z: 8, w: 7, h: 4, d: 6, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2 });
+    createBuilding({ name: 'อาคารบริการ', x: -18, z: 54, w: 8, h: 4.5, d: 10, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2 });
+
+    // ป้ายจุดพิกัดกลุ่มศิลปะผ้าห่มชุดเครื่องนอนฯ โซนบนกลาง
+    const markerGroup = new THREE.Group();
+    markerGroup.position.set(-10, 0, -56);
+    scene.add(markerGroup);
+    createLabel('กลุ่มศิลปะผ้าห่มชุดเครื่องนอนเมืองศรีเทพ', 4, markerGroup);
+
+    // แนวบ้านพัก/อาคารขนาดเล็กด้านบนสุด (9 หลัง)
+    const houseX = [2, 12, 34, 42, 50, 58, 66, 74, 82];
+    houseX.forEach((hx, i) => {
+      createBuilding({
+        name: i === 4 ? 'บ้านพักครู' : '',
+        x: hx, z: -82, w: 6, h: 3.8, d: 6.5,
+        wallColor: 0xf8fafc, roofColor: 0x94a3b8, roofH: 1.6
+      });
+    });
+
+    // 8. ต้นไม้ประกอบฉาก
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
+    function addTree(x, z, scale = 1) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4 * scale, 0.6 * scale, 2.5 * scale, 6), trunkMat);
+      trunk.position.y = 1.25 * scale;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4 * scale), leafMat);
+      crown.position.y = 3.8 * scale;
+      crown.castShadow = true;
+      tree.add(trunk, crown);
+      tree.position.set(x, 0, z);
+      scene.add(tree);
+    }
+
+    const treeCoords = [
+      [-74, 20], [-74, 40], [-74, 60], [-74, 80],
+      [-55, -20], [-20, -15], [15, -45], [30, -35],
+      [15, 28], [32, 28], [18, 54], [36, 54],
+      [-4, 30], [-4, 68], [52, -32], [75, 10]
+    ];
+    treeCoords.forEach(([tx, tz]) => addTree(tx, tz, 1.1));
+
+    // 9. ปุ่มเปลี่ยนมุมมองและเปิด-ปิดป้ายชื่อ
     window.setView = (mode) => {
-      controls.target.set(0, 0, 0);
-      if (mode === 'default') camera.position.set(60, 50, 60);
-      if (mode === '3d') camera.position.set(-55, 35, 55);
-      if (mode === 'top') camera.position.set(0, 95, 0.1);
+      document.querySelectorAll('#controls button').forEach(b => b.classList.remove('active'));
+      document.getElementById('btn-' + mode)?.classList.add('active');
+      controls.target.set(5, 0, 5);
+
+      if (mode === 'default') camera.position.set(-95, 85, 115);
+      if (mode === '3d') camera.position.set(95, 65, 105);
+      if (mode === 'top') camera.position.set(5, 175, 5.1);
       controls.update();
     };
 
@@ -150,9 +303,10 @@
     window.toggleLabels = () => {
       showLabels = !showLabels;
       labels.forEach(l => l.visible = showLabels);
+      document.getElementById('btn-label').textContent = showLabels ? 'ป้ายชื่อ: เปิด' : 'ป้ายชื่อ: ปิด';
     };
 
-    // 7. ลูปแสดงผล 60fps และปรับขนาดตามหน้าจอ
+    // 10. ลูปเรนเดอร์
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
