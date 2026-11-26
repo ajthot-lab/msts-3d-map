@@ -41,6 +41,45 @@
       font-size: 11px; color: rgba(15, 23, 42, 0.65);
       background: rgba(255,255,255,0.6); padding: 2px 8px; border-radius: 6px;
     }
+
+    /* หน้าต่างป๊อปอัปแสดงรายละเอียดอาคาร */
+    #info-card {
+      position: absolute; top: 16px; right: 16px; z-index: 20;
+      width: 310px; max-width: calc(100vw - 32px);
+      background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      display: none;
+      animation: slideIn 0.22s ease-out;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #info-card .card-header {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;
+    }
+    #info-card h2 { margin: 0; font-size: 17px; color: #0f172a; line-height: 1.3; }
+    #info-card .badge {
+      display: inline-block; background: #dbeafe; color: #1d4ed8;
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+      margin-bottom: 6px;
+    }
+    #close-btn {
+      background: #f1f5f9; color: #475569; width: 28px; height: 28px;
+      padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; flex-shrink: 0;
+    }
+    #close-btn:hover { background: #e2e8f0; color: #0f172a; transform: none; }
+    #info-desc { margin: 0 0 12px; font-size: 14px; color: #334155; line-height: 1.5; }
+    #info-meta {
+      list-style: none; padding: 0; margin: 0; font-size: 13px; color: #475569;
+      background: #f8fafc; border-radius: 10px; padding: 10px 12px;
+    }
+    #info-meta li { margin-bottom: 6px; }
+    #info-meta li:last-child { margin-bottom: 0; }
+    #info-meta strong { color: #0f172a; }
   </style>
   <script type="importmap">
     {
@@ -54,7 +93,20 @@
 <body>
   <div id="header">
     <h1>แผนผัง 3 มิติ MSTS</h1>
-    <p>คลิกซ้ายลากเพื่อหมุน • คลิกขวาเพื่อเลื่อน • เลื่อนลูกกลิ้งเพื่อซูม</p>
+    <p>คลิกที่ตัวอาคารเพื่อดูรายละเอียด • ลากเพื่อหมุน • ซูมด้วยลูกกลิ้ง</p>
+  </div>
+
+  <!-- หน้าต่างแสดงรายละเอียดเมื่อคลิกอาคาร -->
+  <div id="info-card">
+    <div class="card-header">
+      <div>
+        <span class="badge" id="info-category">อาคารเรียน</span>
+        <h2 id="info-title">ชื่ออาคาร</h2>
+      </div>
+      <button id="close-btn" onclick="closeInfoCard()" title="ปิดหน้าต่าง">×</button>
+    </div>
+    <p id="info-desc">รายละเอียดของอาคาร</p>
+    <ul id="info-meta"></ul>
   </div>
 
   <div id="controls">
@@ -125,7 +177,6 @@
     baseGround.receiveShadow = true;
     scene.add(baseGround);
 
-    // สนามหญ้าฝั่งตะวันตกเฉียงใต้ (ล่างซ้าย)
     const field = new THREE.Mesh(
       new THREE.PlaneGeometry(78, 86),
       new THREE.MeshStandardMaterial({ color: 0x84a965 })
@@ -135,7 +186,6 @@
     field.receiveShadow = true;
     scene.add(field);
 
-    // ลานคอนกรีตกลาง (ตอนบน) และลานเล็กในสนาม
     function addPad(x, z, w, d, color = 0xd6d3d1) {
       const pad = new THREE.Mesh(
         new THREE.PlaneGeometry(w, d),
@@ -146,8 +196,8 @@
       pad.receiveShadow = true;
       scene.add(pad);
     }
-    addPad(14, -14, 34, 20, 0xd6d3d1);  // ลานคอนกรีตโซนบน
-    addPad(-48, 32, 14, 14, 0xe7e5e4); // ลานปูนในสนามล่างซ้าย
+    addPad(14, -14, 34, 20, 0xd6d3d1);
+    addPad(-48, 32, 14, 14, 0xe7e5e4);
 
     // 5. บ่อน้ำโซนบนซ้าย
     const pond = new THREE.Mesh(
@@ -170,17 +220,19 @@
       road.receiveShadow = true;
       scene.add(road);
     }
-    addRoad(-86, 0, 10, 220, roadMat);   // ถนนใหญ่สาย 2244 ด้านซ้าย
-    addRoad(-2, 0, 158, 5.5);           // ถนนแกนกลางแนวนอน
-    addRoad(42, -36, 4.5, 68);          // ถนนแนวตั้งโซนบน
-    addRoad(76, -34, 4.5, 76);          // ถนนแนวตั้งริมขวาบน
-    addRoad(34, -72, 86, 4);            // ถนนแนวบ้านพักด้านบน
-    addRoad(4, 42, 4, 80);              // ถนนฝั่งซ้ายของกลุ่มอาคารล่าง
-    addRoad(48, 42, 4, 80);             // ถนนฝั่งขวาของกลุ่มอาคารล่าง
-    addRoad(26, 82, 48, 4);             // ถนนด้านล่างสุด
+    addRoad(-86, 0, 10, 220, roadMat);
+    addRoad(-2, 0, 158, 5.5);
+    addRoad(42, -36, 4.5, 68);
+    addRoad(76, -34, 4.5, 76);
+    addRoad(34, -72, 86, 4);
+    addRoad(4, 42, 4, 80);
+    addRoad(48, 42, 4, 80);
+    addRoad(26, 82, 48, 4);
 
-    // 7. ฟังก์ชันสร้างอาคารและป้ายชื่อ
+    // 7. ฟังก์ชันสร้างอาคารและเก็บข้อมูลสำหรับคลิก
     const labels = [];
+    const clickableMeshes = []; // เก็บวัตถุที่คลิกได้
+
     function createLabel(text, yOffset, parent) {
       const div = document.createElement('div');
       div.className = 'label';
@@ -191,7 +243,6 @@
       labels.push(obj);
     }
 
-    // สร้างหลังคาจั่วด้วย Prism
     function createGableRoof(w, d, roofH, color) {
       const shape = new THREE.Shape();
       shape.moveTo(-d / 2, 0);
@@ -207,7 +258,10 @@
       return mesh;
     }
 
-    function createBuilding({ name, x, z, w, h, d, wallColor = 0xfef3c7, roofColor = 0xb91c1c, roofH = 2.6, rotY = 0 }) {
+    function createBuilding({
+      name, category = 'อาคารทั่วไป', desc = '', floors = '-', usage = '-',
+      x, z, w, h, d, wallColor = 0xfef3c7, roofColor = 0xb91c1c, roofH = 2.6, rotY = 0
+    }) {
       const group = new THREE.Group();
 
       const body = new THREE.Mesh(
@@ -223,42 +277,117 @@
       roof.position.y = h;
       group.add(roof);
 
-      if (name) createLabel(name, h + roofH + 2.2, group);
+      if (name) {
+        createLabel(name, h + roofH + 2.2, group);
+        // ผูกข้อมูลรายละเอียดเข้ากับตัวอาคารและหลังคา
+        const infoData = { name, category, desc, floors, usage, group };
+        body.userData = infoData;
+        roof.userData = infoData;
+        clickableMeshes.push(body, roof);
+      }
 
       group.position.set(x, 0, z);
       group.rotation.y = rotY;
       scene.add(group);
     }
 
-    // --- วางตำแหน่งอาคารตามภาพถ่ายดาวเทียม ---
-    // โซนล่างกลาง: อาคารเรียนแนวนอน 3 หลังหลัก
-    createBuilding({ name: 'อาคารเรียน 1', x: 25, z: 14, w: 40, h: 7.5, d: 10, wallColor: 0xfef9c3, roofColor: 0xb91c1c, roofH: 2.8 });
-    createBuilding({ name: 'อาคารเรียน 2', x: 25, z: 42, w: 38, h: 7.5, d: 9.5, wallColor: 0xfef9c3, roofColor: 0xd97706, roofH: 2.6 });
-    createBuilding({ name: 'อาคารเรียน 3', x: 25, z: 66, w: 42, h: 6.5, d: 9.5, wallColor: 0xe2e8f0, roofColor: 0x475569, roofH: 2.4 });
+    // --- ข้อมูลอาคารและรายละเอียดเมื่อคลิก (แก้ไขข้อความในส่วนนี้ได้ตามจริง) ---
+    createBuilding({
+      name: 'อาคารเรียน 1',
+      category: 'อาคารเรียนหลัก',
+      desc: 'อาคารอำนวยการและห้องเรียนระดับมัธยมศึกษาตอนต้น ตั้งอยู่ติดถนนสายหลักด้านหน้า',
+      floors: '2 ชั้น',
+      usage: 'ห้องผู้อำนวยการ, ห้องธุรการ, ห้องเรียน 6 ห้อง',
+      x: 25, z: 14, w: 40, h: 7.5, d: 10, wallColor: 0xfef9c3, roofColor: 0xb91c1c, roofH: 2.8
+    });
 
-    // โซนขวากลาง-ล่าง: อาคารเอนกประสงค์ / โรงฝึกงาน
-    createBuilding({ name: 'โรงยิม / หอประชุม', x: 61, z: -18, w: 22, h: 9.5, d: 16, wallColor: 0xf8fafc, roofColor: 0xe2e8f0, roofH: 3.2 });
-    createBuilding({ name: 'อาคารโรงฝึกงาน', x: 58, z: 28, w: 15, h: 6, d: 11, wallColor: 0xf1f5f9, roofColor: 0x94a3b8, roofH: 2.2 });
-    createBuilding({ name: 'อาคารปฏิบัติการ', x: 58, z: 68, w: 14, h: 6, d: 15, wallColor: 0xf1f5f9, roofColor: 0x64748b, roofH: 2.2 });
+    createBuilding({
+      name: 'อาคารเรียน 2',
+      category: 'อาคารเรียน',
+      desc: 'อาคารเรียนรวมและห้องปฏิบัติการคอมพิวเตอร์ อยู่ถัดจากอาคารเรียน 1 เข้ามาด้านใน',
+      floors: '2 ชั้น',
+      usage: 'ห้องคอมพิวเตอร์, ห้องสมุด, ห้องพักครู',
+      x: 25, z: 42, w: 38, h: 7.5, d: 9.5, wallColor: 0xfef9c3, roofColor: 0xd97706, roofH: 2.6
+    });
 
-    // โซนบนขวา: อาคารสำนักงาน / ศูนย์ฝึก
-    createBuilding({ name: 'อาคารสำนักงาน', x: 48, z: -50, w: 8, h: 5.5, d: 22, wallColor: 0xffffff, roofColor: 0xcbd5e1, roofH: 2 });
+    createBuilding({
+      name: 'อาคารเรียน 3',
+      category: 'อาคารเรียน',
+      desc: 'อาคารเรียนระดับมัธยมศึกษาตอนปลายและห้องปฏิบัติการวิทยาศาสตร์',
+      floors: '2 ชั้น',
+      usage: 'ห้องทดลองวิทยาศาสตร์, ห้องเรียนมัธยมปลาย',
+      x: 25, z: 66, w: 42, h: 6.5, d: 9.5, wallColor: 0xe2e8f0, roofColor: 0x475569, roofH: 2.4
+    });
 
-    // โซนซ้ายล่าง (ริมสนาม): ศาลา / อาคารเล็กหลังคาแดง
-    createBuilding({ name: 'ศาลาพักผ่อน', x: -12, z: 8, w: 7, h: 4, d: 6, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2 });
-    createBuilding({ name: 'อาคารบริการ', x: -18, z: 54, w: 8, h: 4.5, d: 10, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2 });
+    createBuilding({
+      name: 'โรงยิม / หอประชุม',
+      category: 'อาคารอเนกประสงค์',
+      desc: 'อาคารขนาดใหญ่หลังคาสีขาว ใช้สำหรับจัดกิจกรรมรวม ประชุม และเล่นกีฬาในร่ม',
+      floors: '1 ชั้น (โถงสูง)',
+      usage: 'หอประชุมใหญ่, สนามบาสเกตบอล/วอลเลย์บอลในร่ม',
+      x: 61, z: -18, w: 22, h: 9.5, d: 16, wallColor: 0xf8fafc, roofColor: 0xe2e8f0, roofH: 3.2
+    });
 
-    // ป้ายจุดพิกัดกลุ่มศิลปะผ้าห่มชุดเครื่องนอนฯ โซนบนกลาง
+    createBuilding({
+      name: 'อาคารโรงฝึกงาน',
+      category: 'อาคารปฏิบัติการ',
+      desc: 'อาคารฝึกทักษะวิชาชีพ งานช่าง และงานคหกรรม',
+      floors: '1 ชั้น',
+      usage: 'ห้องฝึกงานช่าง, ห้องปฏิบัติการงานอาชีพ',
+      x: 58, z: 28, w: 15, h: 6, d: 11, wallColor: 0xf1f5f9, roofColor: 0x94a3b8, roofH: 2.2
+    });
+
+    createBuilding({
+      name: 'อาคารปฏิบัติการ',
+      category: 'อาคารบริการ / โรงอาหาร',
+      desc: 'พื้นที่โรงอาหารและสวัสดิการนักเรียน',
+      floors: '1 ชั้น',
+      usage: 'โรงอาหาร, ร้านค้าสวัสดิการ',
+      x: 58, z: 68, w: 14, h: 6, d: 15, wallColor: 0xf1f5f9, roofColor: 0x64748b, roofH: 2.2
+    });
+
+    createBuilding({
+      name: 'อาคารสำนักงาน',
+      category: 'ศูนย์การเรียนรู้',
+      desc: 'อาคารสำนักงานและพื้นที่จัดแสดงผลงานกลุ่มศิลปะผ้าห่มชุดเครื่องนอนเมืองศรีเทพ',
+      floors: '1 ชั้น',
+      usage: 'สำนักงาน, ศูนย์แสดงผลิตภัณฑ์ชุมชน',
+      x: 48, z: -50, w: 8, h: 5.5, d: 22, wallColor: 0xffffff, roofColor: 0xcbd5e1, roofH: 2
+    });
+
+    createBuilding({
+      name: 'ศาลาพักผ่อน',
+      category: 'พื้นที่ส่วนกลาง',
+      desc: 'ศาลาประชาสัมพันธ์และจุดพักคอยผู้ปกครองบริเวณหน้าสนาม',
+      floors: '1 ชั้น',
+      usage: 'จุดพักคอย, ประชาสัมพันธ์',
+      x: -12, z: 8, w: 7, h: 4, d: 6, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2
+    });
+
+    createBuilding({
+      name: 'อาคารบริการ',
+      category: 'อาคารสนับสนุน',
+      desc: 'อาคารพยาบาลและห้องเก็บอุปกรณ์กีฬาประจำสนาม',
+      floors: '1 ชั้น',
+      usage: 'ห้องพยาบาล, ห้องเก็บอุปกรณ์กีฬา',
+      x: -18, z: 54, w: 8, h: 4.5, d: 10, wallColor: 0xfef3c7, roofColor: 0xdc2626, roofH: 2
+    });
+
+    // ป้ายจุดพิกัดโซนบนกลาง
     const markerGroup = new THREE.Group();
     markerGroup.position.set(-10, 0, -56);
     scene.add(markerGroup);
     createLabel('กลุ่มศิลปะผ้าห่มชุดเครื่องนอนเมืองศรีเทพ', 4, markerGroup);
 
-    // แนวบ้านพัก/อาคารขนาดเล็กด้านบนสุด (9 หลัง)
+    // แนวบ้านพักด้านบนสุด (9 หลัง)
     const houseX = [2, 12, 34, 42, 50, 58, 66, 74, 82];
     houseX.forEach((hx, i) => {
       createBuilding({
         name: i === 4 ? 'บ้านพักครู' : '',
+        category: 'ที่พักอาศัย',
+        desc: 'โซนบ้านพักครูและบุคลากรบริเวณด้านเหนือของพื้นที่',
+        floors: '1 ชั้น',
+        usage: 'บ้านพักบุคลากร (จำนวน 9 หลัง)',
         x: hx, z: -82, w: 6, h: 3.8, d: 6.5,
         wallColor: 0xf8fafc, roofColor: 0x94a3b8, roofH: 1.6
       });
@@ -287,7 +416,73 @@
     ];
     treeCoords.forEach(([tx, tz]) => addTree(tx, tz, 1.1));
 
-    // 9. ปุ่มเปลี่ยนมุมมองและเปิด-ปิดป้ายชื่อ
+    // 9. ระบบ Raycaster ตรวจจับการชี้และคลิกอาคาร
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    let selectedGroup = null;
+
+    // ฟังก์ชันไฮไลต์สีอาคารที่ถูกเลือก
+    function highlightBuilding(group, isHighlighted) {
+      if (!group) return;
+      group.children.forEach(child => {
+        if (child.isMesh && child.material) {
+          child.material.emissive = new THREE.Color(isHighlighted ? 0x2563eb : 0x000000);
+          child.material.emissiveIntensity = isHighlighted ? 0.25 : 0;
+        }
+      });
+    }
+
+    function showInfoCard(data) {
+      document.getElementById('info-category').textContent = data.category;
+      document.getElementById('info-title').textContent = data.name;
+      document.getElementById('info-desc').textContent = data.desc || 'ไม่มีรายละเอียดเพิ่มเติม';
+      document.getElementById('info-meta').innerHTML = `
+        <li><strong>ลักษณะอาคาร:</strong> ${data.floors}</li>
+        <li><strong>การใช้งาน:</strong> ${data.usage}</li>
+      `;
+      document.getElementById('info-card').style.display = 'block';
+    }
+
+    window.closeInfoCard = () => {
+      document.getElementById('info-card').style.display = 'none';
+      highlightBuilding(selectedGroup, false);
+      selectedGroup = null;
+    };
+
+    // เปลี่ยนรูปเมาส์เป็นรูปมือเมื่อชี้โดนอาคาร
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+    });
+
+    // บันทึกตำแหน่งตอนกดเมาส์ลง เพื่อแยกการ "คลิก" กับการ "ลากหมุนฉาก"
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 5) return; // ถ้าเมาส์ขยับเกิน 5px แปลว่ากำลังลากหมุนกล้อง ไม่ใช่การคลิก
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0) {
+        const data = hits[0].object.userData;
+        highlightBuilding(selectedGroup, false);
+        selectedGroup = data.group;
+        highlightBuilding(selectedGroup, true);
+        showInfoCard(data);
+      }
+    });
+
+    // 10. ปุ่มเปลี่ยนมุมมองและเปิด-ปิดป้ายชื่อ
     window.setView = (mode) => {
       document.querySelectorAll('#controls button').forEach(b => b.classList.remove('active'));
       document.getElementById('btn-' + mode)?.classList.add('active');
@@ -306,7 +501,7 @@
       document.getElementById('btn-label').textContent = showLabels ? 'ป้ายชื่อ: เปิด' : 'ป้ายชื่อ: ปิด';
     };
 
-    // 10. ลูปเรนเดอร์
+    // 11. ลูปเรนเดอร์
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
